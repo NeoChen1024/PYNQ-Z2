@@ -85,6 +85,10 @@ the IDCODE without the version bits (0x3727093). Its board list has `pynq_z2` (c
 
 MIO2 (`MODE3`) is a boot strap that the board holds low by default (boot.md).
 
+If `xsdb` lists `DAP (AHB AP transaction error, ...)` and no APU target, the debug port of the PS is
+locked. A PL load over JTAG with open ports can cause it. Only a power cycle clears it
+(pl-interface.md).
+
 ### The reset vector catch of hw_server
 
 When `hw_server` (of xsdb or of Vivado) connects, it sets the reset vector catch of both Cortex-A9

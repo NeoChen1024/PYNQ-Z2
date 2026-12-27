@@ -252,8 +252,9 @@ has such interfaces; this record uses no patch for them.
 
 The PL is loaded in one of two ways:
 
-- **JTAG:** `sh jtag/load.sh design.bit`, while Linux runs. It also clears the reset vector catch
-  (jtag-uart.md).
+- **JTAG:** `sh jtag/load.sh design.bit`, while Linux runs. It closes the ports between the PS and
+  the PL during the load (see [Level shifters and PL reset](#level-shifters-and-pl-reset)). It also
+  clears the reset vector catch (jtag-uart.md). Before the load, stop each program that uses the PL.
 - **U-Boot:** copy the bitstream to the FAT partition of the card as `/pl.bit`. The `preboot` of
   U-Boot then loads it with `fpga loadb` before it starts Linux. Without the file, U-Boot loads
   nothing. An `uboot.env` with a `preboot` variable replaces this default.
@@ -279,12 +280,50 @@ gives the same for the reset button SRST1 **[manual]**. Thus each boot needs a n
 | After the SPL, PL empty (U-Boot prompt; Linux) | 0xF | 0x0 | **[measured]** |
 | During `fpga load` of U-Boot | 0xA | 0xF | U-Boot `arch/arm/mach-zynq/slcr.c`; not measured |
 | After `fpga loadb` of U-Boot (U-Boot prompt; Linux) | 0xF | 0x0 | **[measured]** |
-| After a JTAG load while Linux runs | 0xF | 0x0 | **[measured]**: no change |
+| During `jtag/load.sh`, and after `tools/bscan/sample.tcl` with `clear` | 0xA | 0xF | **[measured]** |
+| After `jtag/load.sh` | 0xF | 0x0 | **[measured]** |
+| Before, during and after a JTAG load of Vivado alone | 0xF | 0x0 | **[measured]** before and after: no change |
 
-The measurements are of 2026-11-26. U-Boot `md.l` read the registers at the prompt; `devmem2` read
-them in Linux. `ps7_post_config` of the SPL enables all level shifters (0xF), also with an empty
-PL. UG585, section 2.4 (page 46), gives a sequence that enables the PL-to-PS shifters after
-configuration. A JTAG load with the shifters at 0xF worked on this board.
+The measurements are of 2026-11-26 and, for `jtag/load.sh` and `sample.tcl`, of 2026-12-27. U-Boot
+`md.l` read the registers at the prompt; `devmem2` read them in Linux. `ps7_post_config` of the SPL
+enables all level shifters (0xF), also with an empty PL.
+
+### A JTAG load with open ports
+
+**A JTAG load with all level shifters on can lock the debug port of the PS** **[measured]**. An
+earlier version of this document said only that such a load worked on this board.
+
+UG585, section 2.4 (page 46), gives the sequence. `LVL_SHFTR_EN` is 0xA (PS to PL only) while the PL
+is configured, and 0xF only after DONE. `jtag/ports.tcl` does this for the JTAG scripts. It uses the
+values and the order of U-Boot v2026.10 (`arch/arm/mach-zynq/slcr.c`) and of Linux 6.18
+(`drivers/fpga/zynq-fpga.c`). Both also hold the four resets of `FPGA_RST_CTRL`.
+
+On 2026-12-27, one Vivado session loaded two bitstreams in turn while Linux 6.18.65 ran. Both had a
+PS7 cell and used `M_AXI_GP0` and `S_AXI_HP0`. After each load, the test read the SLCR over JTAG and
+sent a ping to Linux:
+
+| Ports during the load | Loads | Result |
+|---|---|---|
+| Open (0xF, 0x0) | 6 | The debug port locked at load 6 |
+| Open, after a power cycle | 7 | The debug port locked at load 7 |
+| Closed (0xA, 0xF) | 100 | No fault |
+
+The locked state has these signs **[measured]**:
+
+- `xsdb` lists `DAP (AHB AP transaction error, DAP status 0x30000021)` and no APU target.
+- The PL still takes a bitstream over JTAG. Linux and its accesses to the PL still work: 130 more
+  loads with open ports did not stop it.
+- If the ports are closed after the lock, the debug port stays locked. A power cycle clears it.
+- `jtag/load.sh` finds no APU target and loads nothing.
+
+Two times, on 2026-12-25 and 2026-12-27, Linux stopped too, just after a load with open ports. The
+debug port gave the same error. Only a power cycle recovered the board. The tests did not repeat
+this stop.
+
+The probable cause is a transfer that the undefined outputs of the PL start and never complete. The
+slave interconnect connects the `S_AXI_GP` ports, the DevC and the debug port to the central
+interconnect (UG585, section 5.1). Thus a transfer on `S_AXI_GP` can block the debug port and not the
+CPUs. No test showed the transfer itself (unknowns.md).
 
 ## Device tree overlays
 

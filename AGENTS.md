@@ -115,6 +115,8 @@ copy pins, figures or limits into this guide.
   `sys.dont_write_bytecode`.
 - A script that connects to the board through `hw_server` (xsdb or Vivado) calls `jtag/release.tcl`
   before it disconnects, or Linux loses CPU1 at its next boot (docs/jtag-uart.md).
+- A script that loads or clears the PL over JTAG while the PS runs closes the ports between the PS
+  and the PL first (`jtag/ports.tcl`), or the debug port can lock (docs/pl-interface.md).
 - Each PL design instantiates a PS7 cell, even if it does not use the PS. A bitstream without one
   stops Linux when it is loaded over JTAG (docs/vivado.md).
 - Vivado writes a bitstream when timing fails. A build script checks the slack and stops if it is

@@ -122,7 +122,9 @@ page 155). The JEDEC ID `01 20 18 4D 01 80` agrees: Spansion, 128 Mbit, 64 KB se
   partition and offset rules of the boot ROM are in UG585, chapter 6.
 - In JTAG mode the boot ROM loads nothing. The host loads the PS and the PL through JTAG with
   Vivado or `xsdb`. A JTAG load is gone at power-off. It does not touch U16 or the SD card.
-- A PL-only bitstream can also load through JTAG in QSPI or SD mode, after the PS has booted.
+- A PL-only bitstream can also load through JTAG in QSPI or SD mode, after the PS has booted. The
+  ports between the PS and the PL must be closed during the load. `jtag/load.sh` does this
+  (pl-interface.md).
 
 ## Resets of the configuration
 

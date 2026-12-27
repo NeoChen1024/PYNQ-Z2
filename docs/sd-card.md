@@ -36,8 +36,24 @@ on the sheet.
 
 The card detect works with the default polarity of the controller **[measured]**. On 2026-11-24,
 U-Boot reported no card while the slot was empty, and found the card while it was in the slot.
-Linux also found the card without `cd-inverted` in the device tree. The voltage on MIO47 was not
-measured.
+Linux also found the card without `cd-inverted` in the device tree.
+
+`SD_CD` is low with a card and high without one. On 2026-12-27, two registers showed it **[measured]**:
+
+| Register | Card in the slot | Card sprung out |
+|---|---|---|
+| `DATA_1_RO` of the GPIO (0xE000A064), bit 15 is MIO47 | 0x000F4000 | 0x000FC000 |
+| Present State of SDIO0 (0xE0100024), bits 16 and 18 are the card detect | 0x01FF0000, idle | 0x01FA0000 |
+
+On 2026-12-27, the card sprang out of the socket while Linux ran (seen). Why it did so is not known.
+The signs were **[measured]**:
+
+- The kernel printed `mmc0: tried to HW reset card, got error -110` and `mmc0: card aaaa removed`.
+- Programs did not start and gave an I/O error. SSH closed each new connection.
+- The board still answered a ping.
+
+After the card was pushed in again and the board had a power cycle, the file system mounted without an
+error.
 
 ## Test on the board
 

@@ -19,6 +19,7 @@ question removes it here and updates that document.
   must fall to about 3.5 V for this, but an inline USB meter showed at least 4.88 V at full load.
   A meter that keeps the minimum voltage, or the fault bits of the TPS65400 through JP2, would show
   more. (power.md)
+- Why the microSD card sprang out of the socket while Linux ran (2026-12-27). (sd-card.md)
 
 ## Pins and headers
 
@@ -36,5 +37,7 @@ question removes it here and updates that document.
 - Why 64-bit writes on an HP port stop the PS after 32-bit writes on that port and a write of 0
   to `32BitEn`. A change of `32BitEn` without 32-bit traffic had no effect. (pl-interface.md)
 
+- Which transfer of the PL locks the debug port during a JTAG load with open ports, and why Linux
+  stopped too after two such loads. Loads with closed ports do not have the fault. (pl-interface.md)
 - How the FIQ from the PL (`IRQF2P[18]`) reaches CPU0 while `ICCICR` is 0x1. UG585 says that the
   pass-through is used only when `ICCICR[1:0]` is 0. (vivado.md)

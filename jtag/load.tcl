@@ -1,5 +1,6 @@
 # Configures the PL of the XC7Z020 over the JTAG of the board (the FT2232H on J8). Nothing is written to
-# the QSPI flash or the card. The PS keeps running.
+# the QSPI flash or the card. The PS keeps running. load.sh runs it, because the ports between the PS and
+# the PL must be closed during the load (ports.tcl).
 #
 #   vivado -mode batch -source load.tcl -tclargs <bitstream>
 lassign $argv bit
