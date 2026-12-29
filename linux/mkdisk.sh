@@ -7,7 +7,7 @@
 # (zImage, zynq-pynq-z2.dtb). Writes WORK/pynq-z2.img, ./pynq-disk in the current directory by default:
 #   p1  FAT32, 64 MiB, label BOOT: BOOT.BIN (the boot ROM loads the SPL from it), u-boot.img, zImage,
 #       zynq-pynq-z2.dtb and extlinux/extlinux.conf, which U-Boot reads
-#   p2  the root file system, grown to ROOT_SIZE (F2FS; resize.f2fs fills the partition)
+#   p2  the root file system at 66 MiB, grown to ROOT_SIZE (F2FS; resize.f2fs fills the partition)
 # The host needs mtools and f2fs-tools.
 # Write the image to a card only with the owner's permission for that card (AGENTS.md), for example
 # with dd and the card's device, after a check that the device is the card.
@@ -22,6 +22,10 @@ work="$(cd "${WORK:-pynq-disk}" && pwd)"
 img="$work/pynq-z2.img"
 
 boot_mib=64
+# A multiple of 2 MiB, the segment of F2FS. The file system is made in a file, for the start 0. If a card has
+# more room, resize.f2fs on the partition computes with the real start. With a start of 65 MiB, it can then make
+# the file system 1 MiB longer than the partition, and the files at its end lose data (README.md).
+root_mib=66
 root_bytes="$(numfmt --from=iec "${ROOT_SIZE:-3G}")"
 [ "$root_bytes" -ge "$(stat -c %s "$rootfs")" ] || { echo "ROOT_SIZE is smaller than $rootfs" >&2; exit 2; }
 
@@ -50,15 +54,15 @@ truncate -s "$root_bytes" "$root"
 resize.f2fs -F "$root" >/dev/null
 fsck.f2fs "$root" >/dev/null
 
-# MBR: p1 at 1 MiB, type c (FAT32 LBA), bootable; p2 after it, type 83.
+# MBR: p1 at 1 MiB, type c (FAT32 LBA), bootable; p2 at root_mib, type 83.
 rm -f "$img"
-truncate -s $(( (1 + boot_mib) * 1048576 + root_bytes )) "$img"
+truncate -s $(( root_mib * 1048576 + root_bytes )) "$img"
 sfdisk -q "$img" <<EOF
 label: dos
 start=2048, size=$((boot_mib * 2048)), type=c, bootable
-start=$(( (1 + boot_mib) * 2048 )), size=$((root_bytes / 512)), type=83
+start=$((root_mib * 2048)), size=$((root_bytes / 512)), type=83
 EOF
 dd if="$fat" of="$img" bs=1M seek=1 conv=notrunc status=none
-dd if="$root" of="$img" bs=1M seek=$((1 + boot_mib)) conv=notrunc status=none
+dd if="$root" of="$img" bs=1M seek=$root_mib conv=notrunc status=none
 rm -f "$fat" "$root" "$work/extlinux.conf"
 echo "$img"

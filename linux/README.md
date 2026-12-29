@@ -77,6 +77,15 @@ without a card in the boot path.
   and gives it to Linux in the device tree. `patches/u-boot/` adds this (`CONFIG_ZYNQ_QSPI_OTP_MAC`).
   It only reads the OTP area. An `ethaddr` in `uboot.env` takes precedence. If the OTP area has no
   valid address, U-Boot makes a random one (`CONFIG_NET_RANDOM_ETHADDR`).
+- The root partition starts at 66 MiB, a multiple of the F2FS segment of 2 MiB. The file system is made
+  in a file. If `resize.f2fs` later grows it on the card, the partition must have such a start, or
+  the file system can become longer than the partition.
+  **[measured]** 2026-12-29, f2fs-tools 1.17.0, with a file that the tool saw as a partition of
+  124602368 sectors: with the start at 65 MiB, the file system became 1 MiB too long. With the start at
+  66 MiB and the same end, it stayed inside the partition.
+- **[measured]** 2026-12-29: on a card with such a file system, a write to its end gave the program no error,
+  and the data was lost. The kernel reports `attempt to access beyond end of device`. The ioctl
+  `F2FS_IOC_RESIZE_FS` removed the last segment while the file system was mounted.
 - Alpine runs OpenRC with busybox, sshd (only the key of `mkrootfs.sh`), chrony, and DHCP on `eth0`.
   Root has no password on the console `ttyPS0`.
 - The QSPI flash is one read-only partition in Linux.
