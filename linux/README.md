@@ -69,8 +69,14 @@ without a card in the boot path.
 - U-Boot keeps its environment in `uboot.env` on the FAT partition. It never writes the QSPI flash.
   The FIT images are not signed.
 - U-Boot reads `extlinux/extlinux.conf` from the FAT partition. The kernel command line has
-  `console=ttyPS0,115200 root=/dev/mmcblk0p2 rootfstype=f2fs` and
-  `uio_pdrv_genirq.of_id=generic-uio`.
+  `console=ttyPS0,115200 root=/dev/mmcblk0p2 rootfstype=f2fs`,
+  `uio_pdrv_genirq.of_id=generic-uio` and `isolcpus=1`.
+- Linux puts programs only on CPU0, because of `isolcpus=1`. CPU1 is for a program that polls a design in
+  the PL: other programs then do not take its time. A program gets CPU1 with `taskset -c 1` or with
+  `sched_setaffinity`. Without `isolcpus=1` in `extlinux.conf`, Linux uses both.
+  **[measured]** 2026-12-31: after the boot, `/sys/devices/system/cpu/isolated` has `1`. Two busy
+  programs beside a program that polled the PL on CPU1 did not change its time (7.9 s; one run
+  beside them, two without them).
 - Before the boot, U-Boot loads `/pl.bit` of the FAT partition into the PL, if the file is there.
   It also sets `fdtoverlay_addr_r`, so that the `fdtoverlays` line of `extlinux.conf` works.
 - U-Boot reads the MAC address from the OTP area of the QSPI flash, offset 0x20 (docs/boot.md),
